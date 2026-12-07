@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Señal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="6" style="fill:var(--accent)"/><path d="M7 12.5a10 10 0 0 1 14 0M10 16a6 6 0 0 1 8 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="14" cy="19.5" r="1.6" fill="#fff"/></svg></div>
+      <div><div class="brand-name">Señal</div><div class="brand-sub">Red doméstica</div></div>
+    </div>
+    <nav id="nav">
+      <button data-page="home" class="active"><i data-icon="home"></i><span>Resumen</span></button>
+      <button data-page="optimize"><i data-icon="tune"></i><span>Diagnóstico</span></button>
+      <button data-page="channels"><i data-icon="channel"></i><span>Canales</span></button>
+      <button data-page="devices"><i data-icon="devices"></i><span>Dispositivos</span></button>
+      <button data-page="speed"><i data-icon="speed"></i><span>Velocidad</span></button>
+      <button data-page="router"><i data-icon="router"></i><span>Módem</span></button>
+      <button data-page="alerts"><i data-icon="bell"></i><span>Alertas</span><b class="badge" id="alertBadge" hidden>0</b></button>
+      <button data-page="settings"><i data-icon="gear"></i><span>Ajustes</span></button>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="live"><span class="dot"></span><span id="liveText">Monitoreo activo</span></div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <!-- RESUMEN -->
+    <section class="page active" id="page-home">
+      <header class="page-head">
+        <div><h1>Resumen</h1><p class="muted" id="homeSub">Leyendo la conexión…</p></div>
+        <button class="btn primary" data-go="optimize"><i data-icon="tune"></i>Ejecutar diagnóstico</button>
+      </header>
+      <div class="grid home-grid">
+        <div class="card hero">
+          <div class="gauge-wrap"><svg class="gauge" id="healthGauge" viewBox="0 0 200 200"></svg></div>
+          <div class="hero-text">
+            <div class="eyebrow">Estado de la red</div>
+            <h2 id="healthLabel">Sin diagnóstico</h2>
+            <p class="muted" id="healthHint">Ejecuta un diagnóstico para obtener la calificación y las recomendaciones.</p>
+            <div class="parts" id="healthParts"></div>
+          </div>
+        </div>
+        <div class="card" id="connCard">
+          <div class="card-title"><i data-icon="wifi"></i>Conexión</div>
+          <div class="conn-main">
+            <div class="bars" id="sigBars"><span></span><span></span><span></span><span></span></div>
+            <div><div class="big" id="connSsid">—</div><div class="muted" id="connMeta">—</div></div>
+          </div>
+          <div class="kv" id="connKv"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i data-icon="pulse"></i>Latencia</div>
+          <div class="duo">
+            <div><div class="muted small">Al módem</div><div class="big" id="latGw">—</div></div>
+            <div><div class="muted small">A internet</div><div class="big" id="latNet">—</div></div>
+          </div>
+          <svg class="spark" id="latSpark" viewBox="0 0 300 48" preserveAspectRatio="none"></svg>
+          <div class="muted small" id="latNote"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i data-icon="traffic"></i>Tráfico</div>
+          <div class="duo">
+            <div><div class="muted small">Descarga</div><div class="big" id="trDown">—</div></div>
+            <div><div class="muted small">Subida</div><div class="big" id="trUp">—</div></div>
+          </div>
+          <div class="muted small" id="trNote">Leyendo contadores del router…</div>
+        </div>
+        <div class="card click" data-go="devices">
+          <div class="card-title"><i data-icon="devices"></i>Dispositivos</div>
+          <div id="homeDevices"><div class="muted small">Sin datos todavía.</div></div>
+        </div>
+        <div class="card topo-card">
+          <div class="card-title"><i data-icon="router"></i>Ruta a internet</div>
+          <div class="topo" id="topo"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><i data-icon="list"></i>Recomendaciones</div>
+          <div id="homeRecs" class="recs compact"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DIAGNÓSTICO -->
+    <section class="page" id="page-optimize">
+      <header class="page-head">
+        <div><h1>Diagnóstico</h1><p class="muted">Revisa señal, canales, dispositivos, latencia, DNS y el módem. Tarda menos de un minuto.</p></div>
+        <button class="btn primary" id="runOptimize"><i data-icon="tune"></i>Ejecutar</button>
+      </header>
+      <div class="grid opt-grid">
+        <div class="card">
+          <div class="card-title">Pasos</div>
+          <ul class="steps" id="optSteps"></ul>
+        </div>
+        <div class="card" id="optResult">
+          <div class="empty"><p>Aún no hay resultados.</p></div>
+        </div>
+      </div>
+      <div id="optRecs" class="recs"></div>
+    </section>
+
+    <!-- CANALES -->
+    <section class="page" id="page-channels">
+      <header class="page-head">
+        <div><h1>Canales</h1><p class="muted">Ocupación del espectro por las redes al alcance de este equipo y canal recomendado.</p></div>
+        <div class="row">
+          <div class="seg" id="bandSeg"><button data-band="2.4" class="on">2.4 GHz</button><button data-band="5">5 GHz</button></div>
+          <button class="btn" id="rescan"><i data-icon="refresh"></i>Escanear</button>
+        </div>
+      </header>
+      <div class="notice" id="scanWarn" hidden></div>
+      <div class="grid ch-grid">
+        <div class="card span2">
+          <div class="card-title">Espectro <span class="muted small" id="specInfo"></span></div>
+          <svg id="spectrum" viewBox="0 0 900 280" preserveAspectRatio="none"></svg>
+          <div class="legend"><span><i class="sw own"></i>Tu red</span><span><i class="sw other"></i>Redes vecinas</span><span><i class="sw best"></i>Canal recomendado</span><span>Eje vertical: señal recibida (dBm)</span></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Recomendación</div>
+          <div id="chReco"></div>
+        </div>
+        <div class="card span2">
+          <div class="card-title">Calidad por canal <span class="muted small">100 = sin interferencia</span></div>
+          <div id="chScores" class="ch-scores"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Detalle</div>
+          <div id="chSummary" class="kv"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Redes detectadas <span class="muted small" id="netCount"></span></div>
+        <div class="table-wrap"><table class="table" id="netTable"></table></div>
+      </div>
+    </section>
+
+    <!-- DISPOSITIVOS -->
+    <section class="page" id="page-devices">
+      <header class="page-head">
+        <div><h1>Dispositivos</h1><p class="muted" id="devSub">Equipos conectados a la red.</p></div>
+        <div class="row"><input class="input" id="devFilter" placeholder="Filtrar" /><button class="btn" id="devScan"><i data-icon="refresh"></i>Buscar</button></div>
+      </header>
+      <div class="dev-stats" id="devStats"></div>
+      <div class="card" style="padding:0"><div class="table-wrap tall" id="devGrid"><div class="empty"><p>Sin datos todavía.</p></div></div></div>
+    </section>
+
+    <!-- VELOCIDAD -->
+    <section class="page" id="page-speed">
+      <header class="page-head">
+        <div><h1>Velocidad</h1><p class="muted">Ancho de banda medido desde este equipo.</p></div>
+        <button class="btn primary" id="speedRun"><i data-icon="speed"></i>Iniciar prueba</button>
+      </header>
+      <div class="grid speed-grid">
+        <div class="card speed-main">
+          <svg id="speedGauge" viewBox="0 10 300 214"></svg>
+          <div class="speed-phase" id="speedPhase">Sin mediciones</div>
+        </div>
+        <div class="card">
+          <div class="card-title">Resultado</div>
+          <div class="speed-results">
+            <div><div class="muted small">Descarga</div><div class="huge"><span id="spDown">—</span> <span class="unit">Mbps</span></div></div>
+            <div><div class="muted small">Subida</div><div class="huge"><span id="spUp">—</span> <span class="unit">Mbps</span></div></div>
+            <div><div class="muted small">Ping</div><div class="huge"><span id="spPing">—</span> <span class="unit">ms</span></div></div>
+            <div><div class="muted small">Variación (jitter)</div><div class="huge"><span id="spJit">—</span> <span class="unit">ms</span></div></div>
+          </div>
+          <div id="spPlan"></div>
+          <div id="spUses" class="uses"></div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:12px"><div class="card-title">Historial <span class="muted small" id="speedHistNote"></span></div><svg id="speedHist" viewBox="0 0 900 160" preserveAspectRatio="none"></svg></div>
+      <div class="card"><div class="card-title">Descarga promedio por hora del día <span class="muted small">activa la prueba automática en Ajustes para llenarla</span></div><svg id="speedHours" viewBox="0 0 900 150" preserveAspectRatio="none"></svg></div>
+    </section>
+
+    <!-- MÓDEM -->
+    <section class="page" id="page-router">
+      <header class="page-head">
+        <div><h1>Módem</h1><p class="muted">Equipo detectado, valores recomendados y cómo aplicarlos.</p></div>
+        <button class="btn" id="detectRouter"><i data-icon="refresh"></i>Detectar</button>
+      </header>
+      <div class="grid router-grid" id="routerCards"><div class="card"><div class="empty"><p>Detectando…</p></div></div></div>
+      <div class="grid router-grid2">
+        <div class="card" id="routerMethod"></div>
+        <div class="card" id="routerReco"></div>
+      </div>
+      <div class="card" id="pwdCard">
+        <div class="card-title"><i data-icon="shield"></i>Contraseña del WiFi</div>
+        <p class="muted small" style="margin-bottom:10px">Al cambiarla, todos los equipos tendrán que volver a conectarse.</p>
+        <div class="row wrap">
+          <input class="input grow" id="pwdInput" type="text" maxlength="63" placeholder="Nueva contraseña (8 a 63 caracteres)" spellcheck="false" />
+          <button class="btn" id="pwdGen">Generar</button>
+          <button class="btn primary" id="pwdApply">Aplicar en el módem</button>
+        </div>
+        <div class="meter"><div id="pwdMeter"></div></div>
+        <div class="muted small" id="pwdHint">&nbsp;</div>
+      </div>
+    </section>
+
+    <!-- ALERTAS -->
+    <section class="page" id="page-alerts">
+      <header class="page-head">
+        <div><h1>Alertas</h1><p class="muted">Eventos registrados por el monitoreo en segundo plano.</p></div>
+        <button class="btn" id="alertsClear"><i data-icon="trash"></i>Borrar todo</button>
+      </header>
+      <div class="card" style="margin-bottom:12px"><div class="card-title">Latencia, últimas 24 horas</div><svg id="histChart" viewBox="0 0 900 180" preserveAspectRatio="none"></svg><div class="legend"><span><i class="sw own"></i>Al módem (ms)</span><span><i class="sw other"></i>A internet (ms)</span><span><i class="sw" style="background:var(--bad)"></i>Pérdida de paquetes</span></div></div>
+      <div id="alertList" class="alert-list"></div>
+      <div class="empty" id="alertEmpty" hidden><p>Sin alertas registradas.</p></div>
+      <div class="dismissed-wrap" id="dismissedWrap" hidden>
+        <div class="section-title">Alertas descartadas <span class="muted small" id="dismissedCount"></span></div>
+        <p class="muted small" style="margin-bottom:8px">Siguen ocultas mientras la condición no cambie. Si empeora o cambia, vuelven a aparecer solas.</p>
+        <div id="dismissedList" class="alert-list"></div>
+      </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <section class="page" id="page-settings">
+      <header class="page-head"><div><h1>Ajustes</h1></div></header>
+      <div class="grid settings-grid">
+        <div class="card">
+          <div class="card-title">Servicio de internet</div>
+          <label class="field">Velocidad contratada (Mbps)<input class="input" id="setPlan" type="number" min="1" placeholder="200" /></label>
+          <p class="muted small" style="margin-bottom:12px">Se usa para comparar las mediciones con el plan.</p>
+          <label class="field">Prueba de velocidad automática<select class="input" id="setSpeedEvery"><option value="0">Desactivada</option><option value="3">Cada 3 horas</option><option value="6">Cada 6 horas</option><option value="12">Cada 12 horas</option><option value="24">Una vez al día</option></select></label>
+          <p class="muted small" style="margin-bottom:12px">Cada prueba dura unos 12 segundos y consume datos (del orden de 300 MB con un servicio de 300 Mbps). Requiere que la app esté abierta o en la bandeja.</p>
+          <label class="toggle"><input type="checkbox" id="setDiagSpeed" /><span></span>Incluir una prueba corta en el diagnóstico</label>
+          <p class="muted small">Solo si no hay una medición de las últimas 2 horas. Dura unos 7 segundos.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">Notificaciones</div>
+          <label class="toggle"><input type="checkbox" id="setNotifySignal" /><span></span>Señal débil</label>
+          <label class="toggle"><input type="checkbox" id="setNotifyOutage" /><span></span>Caída de internet</label>
+          <label class="toggle"><input type="checkbox" id="setNotifyLatency" /><span></span>WiFi inestable</label>
+          <label class="toggle"><input type="checkbox" id="setNotifyNewDevices" /><span></span>Dispositivo nuevo</label>
+          <label class="toggle"><input type="checkbox" id="setNotifyChannel" /><span></span>Canal en Auto o solapado</label>
+        </div>
+        <div class="card">
+          <div class="card-title">Aplicación</div>
+          <label class="field">Tema<select class="input" id="setTheme"><option value="system">Según el sistema</option><option value="dark">Oscuro</option><option value="light">Claro</option></select></label>
+          <label class="field">Intervalo de monitoreo<select class="input" id="setInterval"><option value="30">30 segundos</option><option value="60">1 minuto</option><option value="300">5 minutos</option></select></label>
+          <label class="toggle"><input type="checkbox" id="setRunInBackground" /><span></span>Seguir monitoreando al cerrar la ventana</label>
+          <label class="toggle"><input type="checkbox" id="setStartWithWindows" /><span></span>Iniciar con Windows</label>
+          <label class="toggle"><input type="checkbox" id="setAllowDfs" /><span></span>Recomendar canales DFS en 5 GHz</label>
+        </div>
+        <div class="card span3">
+          <div class="card-title">Privacidad</div>
+          <p class="muted small">Señal analiza únicamente la red a la que está conectado este equipo. Los cambios en el módem requieren tu usuario y contraseña de administrador. Las contraseñas guardadas se cifran con la protección de datos de Windows. La prueba de velocidad usa servidores públicos de Cloudflare.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <div class="modal" id="modal" hidden><div class="modal-box" id="modalBox"></div></div>
+  <script src="icons.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

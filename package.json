@@ -1,0 +1,67 @@
+{
+  "name": "senal-wifi-optimizer",
+  "productName": "Señal",
+  "version": "0.1.0",
+  "description": "Diagnóstico y optimización de redes WiFi domésticas para módems y routers genéricos.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test:backend": "node test/backend-smoke.js && node test/alerts-score.js",
+    "dist": "electron-builder --win"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "author": "Oscar Sandoval Cabrera (https://github.com/Sand027)",
+  "build": {
+    "appId": "com.senal.wifi",
+    "productName": "Señal",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "data/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "src/backend/*.ps1"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.png"
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Senal-Instalador.exe",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Señal",
+      "runAfterFinish": true
+    }
+  },
+  "homepage": "https://github.com/Sand027/senal-wifi#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Sand027/senal-wifi.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Sand027/senal-wifi/issues"
+  },
+  "keywords": [
+    "wifi",
+    "electron",
+    "windows",
+    "network",
+    "router",
+    "diagnostics"
+  ]
+}

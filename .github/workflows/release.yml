@@ -1,0 +1,30 @@
+name: Publicar versión
+
+# Crea un tag como v0.2.0 y GitHub construye el instalador y lo sube a Releases.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:backend
+      - name: Construir instalador
+        run: npx electron-builder --win --publish never
+      - name: Subir a Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/Senal-Instalador.exe \
+            --title "Señal $GITHUB_REF_NAME" --generate-notes

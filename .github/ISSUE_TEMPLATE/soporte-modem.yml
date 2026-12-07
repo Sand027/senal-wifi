@@ -1,0 +1,23 @@
+name: 📡 Soporte para módem
+description: Pide que Señal funcione mejor con tu módem o router
+labels: [modem]
+body:
+  - type: markdown
+    attributes:
+      value: "⚠️ No compartas contraseñas, MAC ni el nombre de tu red."
+  - type: input
+    id: marca
+    attributes:
+      label: Marca y modelo
+      placeholder: Huawei HG8145V5
+    validations:
+      required: true
+  - type: input
+    id: isp
+    attributes:
+      label: Proveedor de internet
+      placeholder: Telmex
+  - type: textarea
+    id: detalle
+    attributes:
+      label: ¿Qué detectó Señal en la pantalla Módem?
