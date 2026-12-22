@@ -6,7 +6,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test:backend": "node test/backend-smoke.js && node test/alerts-score.js",
+    "test:backend": "node test/backend-smoke.js && node test/alerts-score.js && node --test test/speed.test.js",
     "dist": "electron-builder --win"
   },
   "license": "MIT",

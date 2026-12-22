@@ -7,10 +7,11 @@ async function latency(samples = 8) {
   const times = [];
   for (let i = 0; i < samples; i++) {
     const t0 = performance.now();
-    try { const r = await fetch(`${BASE}/__down?bytes=0`, { cache: 'no-store' }); await r.arrayBuffer(); times.push(performance.now() - t0); } catch { /* perdido */ }
+    try { const r = await fetch(`${BASE}/__down?bytes=0`, { cache: 'no-store', signal: AbortSignal.timeout(3000) }); await r.arrayBuffer(); if (r.ok) times.push(performance.now() - t0); } catch { /* perdido */ }
   }
-  times.sort((a, b) => a - b);
-  const med = times.length ? times[Math.floor(times.length / 2)] : null;
+  const sorted = [...times].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const med = sorted.length ? (sorted[mid] + sorted[sorted.length - 1 - mid]) / 2 : null;
   let jit = 0; for (let i = 1; i < times.length; i++) jit += Math.abs(times[i] - times[i - 1]);
   return { ping: med && Math.round(med), jitter: times.length > 1 ? Math.round(jit / (times.length - 1)) : 0 };
 }
@@ -47,12 +48,22 @@ async function upload(seconds, streams, onProgress) {
   const chunk = new Uint8Array(4 * 1024 * 1024);
   const worker = async () => {
     while (performance.now() < end) {
-      try { await fetch(`${BASE}/__up`, { method: 'POST', body: chunk, cache: 'no-store' }); bytes += chunk.length; } catch { await new Promise((r) => setTimeout(r, 200)); }
+      try {
+        const response = await fetch(`${BASE}/__up`, {
+          method: 'POST', body: chunk, cache: 'no-store',
+          signal: AbortSignal.timeout(Math.max(1, Math.ceil(end - performance.now()))),
+        });
+        if (!response.ok) throw new Error('Subida rechazada');
+        bytes += chunk.length;
+      } catch {
+        await new Promise((r) => setTimeout(r, 200));
+      }
     }
   };
   const tick = setInterval(() => onProgress && onProgress({ phase: 'upload', mbps: (bytes * 8) / ((performance.now() - t0) / 1000) / 1e6, progress: Math.min(1, (performance.now() - t0) / (seconds * 1000)) }), 250);
   await Promise.all(Array.from({ length: streams }, worker));
   clearInterval(tick);
+  if (!bytes) throw new Error("No se pudo medir la subida. Inténtalo más tarde.");
   return (bytes * 8) / ((performance.now() - t0) / 1000) / 1e6;
 }
 
