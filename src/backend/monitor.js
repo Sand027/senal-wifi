@@ -12,7 +12,8 @@ const SCAN_EVERY = 10; // cada 10 muestras se fuerza un escaneo para ver ambas b
 const LEVEL_OF = { high: 'bad', medium: 'warn', low: 'info', ok: 'ok' };
 
 function create({ store, notify, emit, getAdapter, dismiss, getSettings }) {
-  let timer = null; let devTimer = null; let running = false; let ticks = 0;
+  let timer, devTimer, firstTick, firstDeviceTick;
+  let running = false; let scanning = false; let ticks = 0;
   const state = { weakStreak: 0, offline: false, lastAlertAt: {} };
 
   const settings = () => ({ intervalSec: 60, deviceScanMin: 15, notifyNewDevices: true, notifySignal: true, notifyOutage: true, notifyLatency: true, allowDfs: false, ...(getSettings ? getSettings() : store.get('settings') || {}) });
@@ -75,13 +76,20 @@ function create({ store, notify, emit, getAdapter, dismiss, getSettings }) {
       // Canales: solo con un escaneo completo (la lista en caché puede no traer ambas bandas)
       if (fresh && snap.analysis && s.notifyChannel !== false) conditions(channelwatch.evaluate(hist, snap.analysis), 'chan-');
 
-      if (s.notifySignal && point.rssi != null) {
-        state.weakStreak = point.rssi < -75 ? state.weakStreak + 1 : 0;
-        if (state.weakStreak === 3) alert('weak', 'Señal WiFi débil', `Llevas 3 minutos con ${point.rssi} dBm. Acércate al módem o revisa interferencias.`, point.rssi < -82 ? 'bad' : 'warn', { sig: point.rssi < -82 ? 'muy-debil' : 'debil' });
+      state.weakStreak = s.notifySignal && point.rssi != null && point.rssi < -75 ? state.weakStreak + 1 : 0;
+      if (state.weakStreak === 3) {
+        alert('weak', 'Señal WiFi débil', `Tres muestras seguidas por debajo de −75 dBm. Última: ${point.rssi} dBm. Acércate al módem o revisa interferencias.`, point.rssi < -82 ? 'bad' : 'warn', { sig: point.rssi < -82 ? 'muy-debil' : 'debil' });
       }
       if (s.notifyOutage && inet) {
-        if (inet.loss === 100 && !state.offline) { state.offline = true; alert('down', 'Se cayó el internet', 'Tu red local funciona, pero no hay salida a internet.', 'bad'); }
-        else if (inet.loss < 100 && state.offline) { state.offline = false; state.lastAlertAt.up = 0; alert('up', 'Internet restablecido', 'La conexión a internet volvió.', 'ok'); }
+        if (inet.loss === 100 && !state.offline) {
+          const [backup] = await network.ping(['9.9.9.9'], 2);
+          if (backup?.loss === 100) {
+            state.offline = true;
+            const local = gw && gw.loss < 100 ? 'El módem responde.' : 'Revisa primero el enlace local.';
+            alert('down', 'Sin respuesta por ping', 'Dos destinos de internet no respondieron. ' + local, 'warn');
+          }
+        }
+        else if (inet.loss < 100 && state.offline) { state.offline = false; state.lastAlertAt.up = 0; alert('up', 'Ping exterior restablecido', 'El destino de prueba vuelve a responder.', 'ok'); }
       }
       if (s.notifyLatency && gw && (gw.loss >= 25 || gw.avg > 80)) {
         const grave = gw.loss >= 50 || gw.avg > 200;
@@ -94,7 +102,8 @@ function create({ store, notify, emit, getAdapter, dismiss, getSettings }) {
 
   async function deviceTick() {
     const s = settings();
-    if (!s.notifyNewDevices) return;
+    if (!s.notifyNewDevices || scanning) return;
+    scanning = true;
     try {
       const adapter = await getAdapter();
       const r = await devices.discover(adapter, store);
@@ -105,7 +114,7 @@ function create({ store, notify, emit, getAdapter, dismiss, getSettings }) {
       else if (toNotify.length > 1) alert(`devs-${Date.now()}`, `${toNotify.length} dispositivos nuevos`, toNotify.slice(0, 4).map((d) => `${d.name || d.vendor || 'Desconocido'} (${d.ip})`).join(', ') + (toNotify.length > 4 ? '…' : ''), 'info');
       toNotify.forEach((d) => notified.add(d.mac)); store.set('notifiedDevices', [...notified]);
       emit && emit('devices', r);
-    } catch { /* ignorar */ }
+    } catch { /* ignorar */ } finally { scanning = false; }
   }
 
   return {
@@ -113,12 +122,12 @@ function create({ store, notify, emit, getAdapter, dismiss, getSettings }) {
       this.stop();
       const s = settings();
       // La primera muestra espera unos segundos para no competir con la carga de la ventana
-      setTimeout(tick, 6000);
+      firstTick = setTimeout(tick, 6000);
       timer = setInterval(tick, s.intervalSec * 1000);
       devTimer = setInterval(deviceTick, s.deviceScanMin * 60 * 1000);
-      setTimeout(deviceTick, 30 * 1000);
+      firstDeviceTick = setTimeout(deviceTick, 30 * 1000);
     },
-    stop() { clearInterval(timer); clearInterval(devTimer); },
+    stop() { clearInterval(timer); clearInterval(devTimer); clearTimeout(firstTick); clearTimeout(firstDeviceTick); },
     tick,
     alert,
     conditions,

@@ -2,7 +2,7 @@ name: Pruebas
 
 on:
   push:
-    branches: [main]
+    branches: [main, revision/senal]
   pull_request:
 
 jobs:

@@ -1,18 +1,18 @@
 {
   "name": "senal-wifi-optimizer",
   "productName": "Señal",
-  "version": "0.1.0",
+  "version": "0.2.0-rc.1",
   "description": "Diagnóstico y optimización de redes WiFi domésticas para módems y routers genéricos.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test:backend": "node test/backend-smoke.js && node test/alerts-score.js && node --test test/speed.test.js",
+    "test:backend": "node test/backend-smoke.js && node test/alerts-score.js && node --test test/speed.test.js test/store.test.js test/monitor.test.js",
     "dist": "electron-builder --win"
   },
   "license": "MIT",
   "devDependencies": {
-    "electron": "33.2.1",
-    "electron-builder": "^25.1.8"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "author": "Oscar Sandoval Cabrera (https://github.com/Sand027)",
   "build": {

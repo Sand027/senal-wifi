@@ -13,7 +13,7 @@
       <div><div class="brand-name">Señal</div><div class="brand-sub">Red doméstica</div></div>
     </div>
     <nav id="nav">
-      <button data-page="home" class="active"><i data-icon="home"></i><span>Resumen</span></button>
+      <button data-page="home" class="active" aria-current="page"><i data-icon="home"></i><span>Resumen</span></button>
       <button data-page="optimize"><i data-icon="tune"></i><span>Diagnóstico</span></button>
       <button data-page="channels"><i data-icon="channel"></i><span>Canales</span></button>
       <button data-page="devices"><i data-icon="devices"></i><span>Dispositivos</span></button>
@@ -156,7 +156,7 @@
       <div class="grid speed-grid">
         <div class="card speed-main">
           <svg id="speedGauge" viewBox="0 10 300 214"></svg>
-          <div class="speed-phase" id="speedPhase">Sin mediciones</div>
+          <div class="speed-phase" id="speedPhase" role="status">Sin mediciones</div>
         </div>
         <div class="card">
           <div class="card-title">Resultado</div>
@@ -167,11 +167,22 @@
             <div><div class="muted small">Variación (jitter)</div><div class="huge"><span id="spJit">—</span> <span class="unit">ms</span></div></div>
           </div>
           <div id="spPlan"></div>
-          <div id="spUses" class="uses"></div>
+
+        </div>
+      </div>
+      <div class="card speed-compare">
+        <div class="card-title">Comparar mediciones</div>
+        <div id="speedCompare" class="compare-fields" hidden>
+          <label class="field">Antes<select class="input" id="speedBefore"></select></label>
+          <label class="field">Después<select class="input" id="speedAfter"></select></label>
+        </div>
+        <p class="muted small" id="speedCompareNote" role="status">Guarda dos mediciones manuales desde la misma red para comparar.</p>
+        <div class="table-wrap" id="speedCompareTable" hidden>
+          <table><thead><tr><th>Métrica</th><th>Antes</th><th>Después</th><th>Cambio</th></tr></thead><tbody id="speedCompareRows"></tbody></table>
         </div>
       </div>
       <div class="card" style="margin-bottom:12px"><div class="card-title">Historial <span class="muted small" id="speedHistNote"></span></div><svg id="speedHist" viewBox="0 0 900 160" preserveAspectRatio="none"></svg></div>
-      <div class="card"><div class="card-title">Descarga promedio por hora del día <span class="muted small">activa la prueba automática en Ajustes para llenarla</span></div><svg id="speedHours" viewBox="0 0 900 150" preserveAspectRatio="none"></svg></div>
+      <div class="card"><div class="card-title">Descarga por hora del día <span class="muted small">Pruebas automáticas</span></div><svg id="speedHours" viewBox="0 0 900 150" preserveAspectRatio="none"></svg></div>
     </section>
 
     <!-- MÓDEM -->

@@ -39,3 +39,21 @@ for (const status of [200, 429, 503]) {
     else await assert.rejects(result, /subida/);
   });
 }
+
+test('Descarga detenida termina por el plazo aunque no llegue un bloque', async t => {
+  t.mock.method(network, 'ping', async () => [{ avg: 10, jitter: 1 }]);
+  let canceled = 0;
+  t.mock.method(global, 'fetch', async (_, { signal }) => ({
+    ok: true, body: { getReader: () => ({
+      read: () => new Promise((_, reject) => {
+        signal.addEventListener('abort', () => { canceled++; reject(signal.reason); }, { once: true });
+      }),
+    }) },
+  }));
+  // Mantiene vivo el proceso de prueba mientras espera la señal.
+  const guard = setTimeout(() => {}, 500);
+  try {
+    await assert.rejects(speed.run(null, { seconds: 0.03 }), /no se pudo medir la descarga/i);
+    assert.equal(canceled, 6);
+  } finally { clearTimeout(guard); }
+});

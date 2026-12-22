@@ -101,9 +101,9 @@ function evaluate(s) {
   if (gw && (gw.loss >= 3 || gw.avg > 20 || gw.jitter > 12))
     recs.push({ id: 'local-latency', severity: gw.loss >= 10 ? 'high' : 'medium', icon: 'pulse', title: 'Tu WiFi tiene retrasos dentro de casa', detail: `Hasta el módem: ${gw.avg ?? '—'} ms promedio, variación ${gw.jitter} ms, ${gw.loss}% de paquetes perdidos. Esto suele ser interferencia o señal débil, no tu proveedor.` });
   if (inet && gw && inet.loss < 100 && gw.loss < 3 && gw.avg <= 20 && (inet.avg > 80 || inet.loss >= 3))
-    recs.push({ id: 'isp-latency', severity: 'medium', icon: 'globe', title: 'El retraso viene de tu proveedor', detail: `Dentro de casa todo va bien (${gw.avg} ms), pero hacia internet hay ${inet.avg} ms y ${inet.loss}% de pérdida. Si persiste, repórtalo a tu proveedor con estos datos.` });
+    recs.push({ id: 'isp-latency', severity: 'medium', icon: 'globe', title: 'El retraso aparece fuera de tu red local', detail: `Dentro de casa todo va bien (${gw.avg} ms), pero hacia internet hay ${inet.avg} ms y ${inet.loss}% de pérdida. Si persiste, repórtalo a tu proveedor con estos datos.` });
   if (inet && inet.loss === 100)
-    recs.push({ id: 'no-internet', severity: 'high', icon: 'globe', title: 'Sin salida a internet', detail: 'Tu equipo llega al módem pero no a internet. Reinicia el módem del proveedor; si sigue igual, puede ser una falla en la zona.' });
+    recs.push({ id: 'no-internet', severity: 'high', icon: 'globe', title: 'El destino de prueba no responde', detail: 'El ping exterior no recibió respuesta. Prueba abrir un sitio web y comprueba el enlace con el módem antes de reiniciar el equipo.' });
 
   // --- Velocidad ---
   const speed = s.speed && s.speed.download > 0 ? s.speed : null; // una medición en 0 es una falla, no un dato

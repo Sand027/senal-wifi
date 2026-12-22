@@ -13,17 +13,17 @@ async function latency(samples = 8) {
   const mid = Math.floor(sorted.length / 2);
   const med = sorted.length ? (sorted[mid] + sorted[sorted.length - 1 - mid]) / 2 : null;
   let jit = 0; for (let i = 1; i < times.length; i++) jit += Math.abs(times[i] - times[i - 1]);
-  return { ping: med && Math.round(med), jitter: times.length > 1 ? Math.round(jit / (times.length - 1)) : 0 };
+  return { ping: med == null ? null : Math.round(med), jitter: times.length > 1 ? Math.round(jit / (times.length - 1)) : null };
 }
 
 async function download(seconds, streams, onProgress) {
   let bytes = 0; const t0 = performance.now(); const end = t0 + seconds * 1000;
-  const ctrl = new AbortController();
+  const signal = AbortSignal.timeout(Math.max(1, Math.ceil(seconds * 1000)));
   let size = 50000000; let refused = 0;
   const worker = async () => {
-    while (performance.now() < end) {
+    while (!signal.aborted && performance.now() < end) {
       try {
-        const r = await fetch(`${BASE}/__down?bytes=${size}`, { cache: 'no-store', signal: ctrl.signal });
+        const r= await fetch(`${BASE}/__down?bytes=${size}`, { cache: 'no-store', signal });
         // El servidor limita peticiones grandes repetidas (403/429): se reintenta con bloques menores
         if (!r.ok) { refused++; size = Math.max(1000000, Math.floor(size / 5)); await new Promise((res) => setTimeout(res, 300)); continue; }
         const reader = r.body.getReader();
@@ -31,9 +31,9 @@ async function download(seconds, streams, onProgress) {
           const { done, value } = await reader.read();
           if (done) break;
           bytes += value.length;
-          if (performance.now() >= end) { ctrl.abort(); break; }
+          if (performance.now() >= end) { await reader.cancel(); break; }
         }
-      } catch { if (performance.now() >= end) break; await new Promise((r) => setTimeout(r, 200)); }
+      } catch { if (signal.aborted || performance.now() >= end) break; await new Promise((r) => setTimeout(r, 200)); }
     }
   };
   const tick = setInterval(() => onProgress && onProgress({ phase: 'download', mbps: (bytes * 8) / ((performance.now() - t0) / 1000) / 1e6, progress: Math.min(1, (performance.now() - t0) / (seconds * 1000)) }), 250);
@@ -73,7 +73,7 @@ async function run(onProgress, { seconds = 8, uploadSeconds } = {}) {
   let lat;
   try {
     const [r] = await require('./network').ping(['1.1.1.1'], 8);
-    lat = r && r.avg != null ? { ping: Math.round(r.avg), jitter: Math.round(r.jitter) } : await latency();
+    lat = r && r.avg != null ? { ping: Math.round(r.avg), jitter: (r.samples && r.samples.length < 2) || r.jitter == null ? null : Math.round(r.jitter) } : await latency();
   } catch { lat = await latency(); }
   const down = await download(seconds, 6, onProgress);
   const up = await upload(uploadSeconds || Math.max(5, seconds - 2), 4, onProgress);

@@ -6,9 +6,22 @@ const path = require('path');
 function create(dir, crypto) {
   const file = path.join(dir, 'senal-data.json');
   let data = {};
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = {}; }
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (saved && typeof saved === 'object' && !Array.isArray(saved)) data = saved;
+  } catch { /* la app puede arrancar sin datos locales */ }
   let timer = null;
-  const flush = () => { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, JSON.stringify(data, null, 1)); } catch { /* disco lleno o sin permiso */ } };
+  const flush = () => {
+    clearTimeout(timer);
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      const next = file + '.tmp';
+      fs.writeFileSync(next, JSON.stringify(data, null, 1), { flush: true });
+      fs.renameSync(next, file);
+    } catch (error) {
+      console.warn('Señal no pudo guardar los datos locales:', error.code || error.message);
+    }
+  };
   const save = () => { clearTimeout(timer); timer = setTimeout(flush, 300); };
   return {
     get: (k, def) => (k in data ? data[k] : def),

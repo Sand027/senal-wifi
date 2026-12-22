@@ -43,6 +43,7 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'src', 'ui', 'index.html'));
   win.once('ready-to-show', () => { if (!process.argv.includes('--hidden')) win.show(); });
+  win.on('closed', () => { win = null; });
   win.on('close', (e) => {
     const s = store.get('settings') || {};
     if (!quitting && s.runInBackground !== false) { e.preventDefault(); win.hide(); if (!store.get('trayHintShown')) { notify('Señal sigue en ejecución', 'El monitoreo continúa en segundo plano. Ábrela desde el ícono de la bandeja del sistema.'); store.set('trayHintShown', true); } }
@@ -53,21 +54,35 @@ function createWindow() {
 function notify(title, body) {
   if (!Notification.isSupported()) return;
   const n = new Notification({ title, body, icon: ICON, silent: false });
-  n.on('click', () => { win.show(); win.focus(); send('navigate', 'alerts'); });
+  n.on('click', () => openWindow('alerts'));
   n.show();
+}
+
+function openWindow(page) {
+  if (!win) {
+    createWindow();
+    win.once('ready-to-show', () => {
+      win.show();
+      if (page) send('navigate', page);
+    });
+    return;
+  }
+  win.show();
+  win.focus();
+  if (page) send('navigate', page);
 }
 
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
   tray.setToolTip('Señal: monitoreo activo');
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir Señal', click: () => { win.show(); win.focus(); } },
-    { label: 'Ejecutar diagnóstico', click: () => { win.show(); send('navigate', 'optimize'); } },
-    { label: 'Prueba de velocidad', click: () => { win.show(); send('navigate', 'speed'); } },
+    { label: 'Abrir Señal', click: () => openWindow() },
+    { label: 'Ejecutar diagnóstico', click: () => openWindow('optimize') },
+    { label: 'Prueba de velocidad', click: () => openWindow('speed') },
     { type: 'separator' },
     { label: 'Salir', click: () => { quitting = true; app.quit(); } },
   ]));
-  tray.on('click', () => { win.isVisible() ? win.focus() : win.show(); });
+  tray.on('click', () => openWindow());
 }
 
 // ---------- IPC ----------
@@ -99,12 +114,30 @@ handle('devices:scan', async () => {
 handle('devices:rename', (mac, alias, type) => devices.rename(store, mac, alias, type));
 handle('devices:forget', (mac) => devices.forget(store, mac));
 
+async function speedContext() {
+  const adapter = await getAdapter(true).catch(() => null);
+  if (!adapter || !adapter.gateway) return null;
+  if (adapter.type === 'lan') return { type: 'lan', key: JSON.stringify(['lan', adapter.ifIndex, adapter.gateway]) };
+  const link = await wifi.status().catch(() => null);
+  if (!link || !link.connected || !link.ssid || !link.bssid) return null;
+  return { type: 'wifi', ssid: link.ssid, band: link.band, channel: link.channel,
+    key: JSON.stringify(['wifi', adapter.ifIndex, adapter.gateway, link.ssid]), bssid: link.bssid };
+}
+
 let speedBusy = false;
 async function runSpeed({ auto = false, quick = false } = {}) {
   if (speedBusy) throw new Error('Ya hay una prueba de velocidad en curso');
   speedBusy = true;
   try {
+    const before = await speedContext();
     const r = await speed.run(auto || quick ? null : (p) => send('speed', p), { seconds: quick ? 4 : auto ? 5 : 8, uploadSeconds: quick ? 3 : undefined });
+    const after = await speedContext();
+    if (before && after && (before.key !== after.key || before.bssid !== after.bssid || before.channel !== after.channel)) {
+      throw new Error('La conexión cambió durante la prueba. Vuelve a medir cuando se estabilice.');
+    }
+    r.connection = before && after ? {
+      key: before.key, type: before.type, ssid: before.ssid, band: before.band, channel: before.channel,
+    } : null;
     r.auto = auto; if (quick) r.source = 'diagnostico'; cache.speed = r;
     const hist = store.get('speedHistory') || []; hist.unshift(r); store.set('speedHistory', hist.slice(0, 400));
     return r;
@@ -271,7 +304,10 @@ handle('nat:check', async () => {
 
 async function diagSpeed(settings, inetPing) {
   const hist = store.get('speedHistory') || [];
-  const recent = hist.find((x) => x.download > 0 && Date.now() - x.at < 2 * 3600e3);
+  const current = await speedContext();
+  const recent = current && hist.find((x) => x.connection?.key === current.key &&
+    x.connection.channel === current.channel && x.connection.band === current.band &&
+    x.download > 0 && Date.now() - x.at < 2 * 3600e3);
   if (recent) return { result: recent };
   if (settings.diagSpeed === false) return { result: null, error: 'Desactivada en Ajustes' };
   if (inetPing && inetPing.loss === 100) return { result: null, error: 'Sin salida a internet' };
@@ -291,7 +327,7 @@ handle('settings:set', (s) => {
   store.set('settings', { ...(store.get('settings') || {}), ...s });
   if ('theme' in s) nativeTheme.themeSource = s.theme === 'light' || s.theme === 'dark' ? s.theme : 'system';
   if ('startWithWindows' in s) app.setLoginItemSettings({ openAtLogin: !!s.startWithWindows, args: ['--hidden'] });
-  monitor.start();
+  if (Object.keys(s).some(k => ['intervalSec', 'deviceScanMin'].includes(k))) monitor.start();
   return true;
 });
 // Alertas del monitoreo, sin las descartadas
@@ -320,7 +356,7 @@ if (capArg && !app.isPackaged) {
   app.setPath('userData', dir);
 }
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+app.on('second-instance', () => { if (app.isReady() && store) openWindow(); });
 app.setAppUserModelId('com.senal.wifi');
 
 app.whenReady().then(() => {
@@ -337,4 +373,4 @@ app.whenReady().then(() => {
   if (capArg && !app.isPackaged) require('./test/capture').run(win, capArg.split('=')[1], () => { quitting = true; app.quit(); });
 });
 app.on('before-quit', () => { quitting = true; store && store.flush(); });
-app.on('window-all-closed', (e) => e.preventDefault());
+app.on('window-all-closed', () => app.quit());

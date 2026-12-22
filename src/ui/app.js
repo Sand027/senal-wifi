@@ -10,16 +10,20 @@ function toast(msg, err = false, ms = 3800) {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); t.hidden = false;
   clearTimeout(toast._t); toast._t = setTimeout(() => { t.hidden = true; }, ms);
 }
-function modal(html, onMount) {
+function modal(html, onMount, onCancel) {
   const m = $('#modal'); $('#modalBox').innerHTML = html; m.hidden = false; paintIcons($('#modalBox'));
-  const close = () => { m.hidden = true; };
-  m.onclick = (e) => { if (e.target === m) close(); };
+  const anterior = document.activeElement;
+  const close = () => { m.hidden = true; m.onkeydown = null; anterior?.focus(); };
+  const cancel = () => { close(); onCancel?.(); };
+  m.onclick = (e) => { if (e.target === m) cancel(); };
+  m.onkeydown = (e) => { if (e.key === 'Escape') cancel(); };
+  $('#modalBox').querySelector('input, button')?.focus();
   onMount && onMount($('#modalBox'), close);
   return close;
 }
 function confirmBox(title, text, okLabel = 'Confirmar') {
   return new Promise((res) => modal(`<h3>${esc(title)}</h3><p class="muted">${text}</p><div class="modal-actions"><button class="btn" data-x>Cancelar</button><button class="btn primary" data-ok>${esc(okLabel)}</button></div>`,
-    (box, close) => { box.querySelector('[data-x]').onclick = () => { close(); res(false); }; box.querySelector('[data-ok]').onclick = () => { close(); res(true); }; }));
+    (box, close) => { box.querySelector('[data-x]').onclick = () => { close(); res(false); }; box.querySelector('[data-ok]').onclick = () => { close(); res(true); }; }, () => res(false)));
 }
 async function busy(btn, fn) {
   if (btn.disabled) return; const html = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>${esc(btn.textContent.trim())}`;
@@ -39,6 +43,10 @@ function applyTheme(t) { if (t && t !== 'system') document.documentElement.datas
 function go(page) {
   $$('#nav button').forEach((b) => b.classList.toggle('active', b.dataset.page === page));
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === `page-${page}`));
+  for (const button of $$('#nav button')) {
+    if (button.dataset.page === page) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
   $('#main').scrollTop = 0;
   const onEnter = {
     home: () => { drawLatSpark(); refreshTraffic(); setTimeout(refreshTraffic, 1500); },
@@ -299,8 +307,23 @@ function editDevice(d) {
 Charts.speedGauge($('#speedGauge'), 0);
 $('#speedRun').onclick = (e) => busy(e.currentTarget, async () => {
   for (const id of ['spDown', 'spUp', 'spPing', 'spJit']) $(`#${id}`).textContent = '—';
-  const r = await senal.speed.run();
-  showSpeed(r); loadSpeedHistory();
+  $('#spPlan').replaceChildren();
+  Charts.speedGauge($('#speedGauge'), 0);
+  $('#speedPhase').textContent = 'Preparando la medición';
+  S.speedFailed = false;
+  let r;
+  try {
+    r = await senal.speed.run();
+  } catch (error) {
+    S.speedFailed = true;
+    $('#speedPhase').textContent = 'Prueba incompleta';
+    for (const id of ['spDown', 'spUp', 'spPing', 'spJit']) $(`#${id}`).textContent = '—';
+    Charts.speedGauge($('#speedGauge'), 0);
+    $('#spPlan').textContent = error.message;
+    return;
+  }
+  showSpeed(r);
+  await loadSpeedHistory();
 });
 function showSpeed(r) {
   $('#spDown').textContent = r.download; $('#spUp').textContent = r.upload; $('#spPing').textContent = r.ping ?? '—'; $('#spJit').textContent = r.jitter ?? '—';
@@ -309,14 +332,67 @@ function showSpeed(r) {
   const plan = S.settings && S.settings.planMbps;
   $('#spPlan').innerHTML = plan ? `<div class="muted small">${Math.round((r.download / plan) * 100)}% del plan contratado (${plan} Mbps)</div><div class="plan-bar"><i style="width:${Math.min(100, (r.download / plan) * 100)}%"></i></div>`
     : '<div class="muted small">Indica la velocidad contratada en <a href="#" data-go="settings">Ajustes</a> para compararla.</div>';
-  const uses = [['Videollamadas HD', 4], ['Juego en línea', 10], ['Streaming 4K', 25], ['Respaldos en la nube', 50], ['Varias pantallas 4K', 75], ['Descargas grandes', 200]];
-  $('#spUses').innerHTML = uses.map(([t, need]) => `<div class="use ${r.download >= need ? '' : 'no'}">${icon(r.download >= need ? 'check' : 'minus')}${t}</div>`).join('');
 }
+
+const tiposMedicion = { lan: 'Ethernet', wifi: 'WiFi' };
+function nombreMedicion(r) {
+  const con = r.connection;
+  const red = con?.type === 'wifi' ? [con.ssid, con.band && `${con.band} GHz`, con.channel && `canal ${con.channel}`].filter(Boolean).join(' · ')
+    : tiposMedicion[con?.type] || 'Red sin identificar';
+  return `${new Date(r.at).toLocaleString('es-MX')} · ${red} · ${r.download} Mbps`;
+}
+
+function renderComparison() {
+  const antes = S.speedManual.find(r => String(r.at) === $('#speedBefore').value);
+  const despues = S.speedManual.find(r => String(r.at) === $('#speedAfter').value);
+  const info = $('#speedCompareNote');
+  const table = $('#speedCompareTable');
+  table.hidden = true;
+  if (!antes || !despues || antes.at >= despues.at) {
+    info.textContent = 'Elige dos mediciones con la más antigua en «Antes».';
+    return;
+  }
+  if (antes.connection.key !== despues.connection.key) {
+    info.textContent = 'Elige mediciones de la misma red y tipo de conexión.';
+    return;
+  }
+  const metrics = [['Descarga', 'download', 'Mbps'], ['Subida', 'upload', 'Mbps'], ['Ping', 'ping', 'ms'], ['Variación', 'jitter', 'ms']];
+  const format = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 1 });
+  $('#speedCompareRows').innerHTML = metrics.map(([title, key, unit]) => {
+    const a = antes[key], b = despues[key];
+    const delta = Math.round((b - a) * 10) / 10;
+    const fmt = v => Number.isFinite(v) ? `${format.format(v)} ${unit}` : '—';
+    const change = Number.isFinite(a) && Number.isFinite(b) ? `${delta > 0 ? '+' : ''}${fmt(delta)}` : '—';
+    return `<tr><th scope="row">${title}</th><td>${fmt(a)}</td><td>${fmt(b)}</td><td>${change}</td></tr>`;
+  }).join('');
+  table.hidden = false;
+  info.textContent = 'Para comparar un cambio de canal, mide desde el mismo lugar.';
+}
+
 async function loadSpeedHistory() {
   S.speedHist = await senal.speed.history();
-  Charts.speedHistory($('#speedHist'), S.speedHist); Charts.speedByHour($('#speedHours'), S.speedHist);
+  Charts.speedHistory($('#speedHist'), S.speedHist);
+  Charts.speedByHour($('#speedHours'), S.speedHist.filter(r => r.auto));
   $('#speedHistNote').textContent = S.speedHist.length ? 'Azul: descarga · Gris: subida (Mbps)' : '';
-  if (S.speedHist[0] && $('#spDown').textContent === '—') showSpeed(S.speedHist[0]);
+  if (S.speedHist[0] && !S.speedFailed && !$('#speedRun').disabled && $('#spDown').textContent === '—') showSpeed(S.speedHist[0]);
+  S.speedManual = S.speedHist.filter(r => !r.auto && r.source !== 'diagnostico' && r.connection?.key);
+  const previous = $('#speedBefore').value, latest = $('#speedAfter').value;
+  const controls = $('#speedCompare');
+  controls.hidden = S.speedManual.length < 2;
+  if (controls.hidden) {
+    $('#speedCompareTable').hidden = true;
+    $('#speedCompareNote').textContent = 'Guarda dos mediciones manuales desde la misma red para comparar.';
+    return;
+  }
+  for (const select of [$('#speedBefore'), $('#speedAfter')]) {
+    select.replaceChildren(...S.speedManual.map(r => new Option(nombreMedicion(r), r.at)));
+    select.onchange = renderComparison;
+  }
+  const recent = S.speedManual[0];
+  const prior = S.speedManual.find(r => r.at < recent.at && r.connection.key === recent.connection.key) || S.speedManual[1];
+  $('#speedBefore').value = S.speedManual.some(r => String(r.at) === previous) ? previous : prior.at;
+  $('#speedAfter').value = S.speedManual.some(r => String(r.at) === latest) ? latest : recent.at;
+  renderComparison();
 }
 
 // ---------- MÓDEM ----------
